@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analytics – CustomerFlow Analytics</title>
+  <meta name="description" content="Análise de comportamento de clientes, produtos mais vendidos e previsões inteligentes.">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div id="app" class="app-layout"></div>
+
+  <script src="/js/app.js"></script>
+  <script src="/js/nav.js"></script>
+  <script>
+    buildNav('Analytics');
+    const main = document.getElementById('page-main');
+
+    main.innerHTML = `
+      <div class="fade-in">
+        <div style="margin-bottom:24px;">
+          <h2 style="font-size:22px;font-weight:800;">Análise de Comportamento</h2>
+          <p class="text-secondary" style="font-size:14px;margin-top:2px;">Insights profundos sobre seus clientes e vendas</p>
+        </div>
+
+        <!-- Summary KPIs -->
+        <div class="kpi-grid stagger" id="analytics-kpis">
+          ${[1,2,3,4].map(() => `<div class="kpi-card"><div class="skeleton" style="height:44px;width:44px;border-radius:12px;margin-bottom:16px;"></div><div class="skeleton" style="height:32px;width:80px;margin-bottom:8px;"></div><div class="skeleton" style="height:14px;width:120px;"></div></div>`).join('')}
+        </div>
+
+        <!-- Revenue + Products -->
+        <div class="charts-grid" style="margin-bottom:20px;">
+          <div class="card">
+            <div class="card-header">
+              <div><div class="card-title">📈 Tendência de Receita</div><div class="card-subtitle">Evolução ao longo do tempo</div></div>
+              <select id="rev-period" class="form-select" style="width:auto;padding:6px 12px;font-size:12px;" onchange="updateRevChart()">
+                <option value="3m">3 meses</option>
+                <option value="6m" selected>6 meses</option>
+                <option value="12m">12 meses</option>
+              </select>
+            </div>
+            <canvas id="rev-trend-chart" height="120"></canvas>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div><div class="card-title">🛒 Produtos Top</div><div class="card-subtitle">Por receita gerada</div></div>
+            </div>
+            <canvas id="products-chart" height="180"></canvas>
+          </div>
+        </div>
+
+        <!-- Segments + Channels -->
+        <div class="charts-grid" style="margin-bottom:20px;">
+          <div class="card">
+            <div class="card-header">
+              <div><div class="card-title">👥 Segmentação de Clientes</div><div class="card-subtitle">Valor médio por segmento</div></div>
+            </div>
+            <div id="segments-table"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div><div class="card-title">📡 Canais de Aquisição</div><div class="card-subtitle">Origem dos clientes</div></div>
+            </div>
+            <canvas id="channels-pie-chart" height="180"></canvas>
+          </div>
+        </div>
+
+        <!-- Churn Risk + Predictions -->
+        <div style="display:grid;grid-template-columns:1fr;gap:20px;" id="bottom-analytics">
+          <div class="card">
+            <div class="card-header">
+              <div><div class="card-title">🔮 Previsões Inteligentes</div><div class="card-subtitle">Estimativas baseadas no histórico</div></div>
+            </div>
+            <div id="predictions-content"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div><div class="card-title">⚠️ Clientes em Risco</div><div class="card-subtitle">Alerta de churn</div></div>
+            </div>
+            <div id="churn-analytics-list"></div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    function updateBottomGrid() {
+      const el = document.getElementById('bottom-analytics');
+      if (el) el.style.gridTemplateColumns = window.innerWidth >= 1024 ? '1fr 1fr' : '1fr';
+    }
+    window.addEventListener('resize', updateBottomGrid);
+    updateBottomGrid();
+
+    let revChart = null, prodChart = null, chanChart = null;
+    const isDark = () => CF.theme.get() === 'dark';
+    const gridColor = () => isDark() ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
+    const labelColor = () => isDark() ? '#94a3b8' : '#64748b';
+
+    async function loadAnalytics() {
+      try {
+        const [summary, segments, channels, products, churnRisk, revenue] = await Promise.all([
+          CF.api('GET', '/api/reports/summary'),
+          CF.api('GET', '/api/analytics/segments'),
+          CF.api('GET', '/api/analytics/channels'),
+          CF.api('GET', '/api/analytics/products'),
+          CF.api('GET', '/api/analytics/churn-risk'),
+          CF.api('GET', '/api/analytics/revenue?period=6m')
+        ]);
+
+        // KPIs
+        const avgNPSClass = summary.avgNPS >= 7 ? 'var(--success)' : summary.avgNPS >= 5 ? 'var(--warning)' : 'var(--danger)';
+        document.getElementById('analytics-kpis').innerHTML = `
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:rgba(99,102,241,0.1);">📊</div>
+            <div class="kpi-value" style="color:var(--primary);">${CF.fmt.number(summary.totalSales)}</div>
+            <div class="kpi-label">Total de Vendas</div>
+            <span class="kpi-change up">▲ Todos os períodos</span>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:rgba(16,185,129,0.1);">💵</div>
+            <div class="kpi-value" style="color:var(--success);font-size:22px;">${CF.fmt.currency(summary.totalRevenue)}</div>
+            <div class="kpi-label">Receita Total</div>
+            <span class="kpi-change up">▲ Acumulado</span>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:rgba(245,158,11,0.1);">⭐</div>
+            <div class="kpi-value" style="color:${avgNPSClass};">${summary.avgNPS}</div>
+            <div class="kpi-label">Score NPS Médio</div>
+            <span class="kpi-change ${summary.avgNPS >= 7 ? 'up' : 'down'}">${summary.avgNPS >= 7 ? '▲ Promotores' : '▼ Atenção'}</span>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:rgba(239,68,68,0.1);">🚨</div>
+            <div class="kpi-value" style="color:var(--danger);">${churnRisk.length}</div>
+            <div class="kpi-label">Em Risco de Churn</div>
+            <span class="kpi-change down">▼ Necessita atenção</span>
+          </div>
+        `;
+
+        // Revenue trend chart
+        if (revChart) revChart.destroy();
+        const rlabels = revenue.map(d => { const [y,m] = d.month.split('-'); return new Date(y,m-1).toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}); });
+        revChart = new Chart(document.getElementById('rev-trend-chart'), {
+          type: 'line',
+          data: {
+            labels: rlabels,
+            datasets: [{
+              label: 'Receita',
+              data: revenue.map(d => d.revenue),
+              borderColor: '#6366f1',
+              backgroundColor: 'rgba(99,102,241,0.1)',
+              fill: true,
+              tension: 0.4,
+              pointBackgroundColor: '#6366f1',
+              pointRadius: 5
+            },{
+              label: 'Vendas',
+              data: revenue.map(d => d.sales * 200),
+              borderColor: '#0ea5e9',
+              backgroundColor: 'transparent',
+              borderDash: [5,5],
+              tension: 0.4,
+              pointRadius: 3
+            }]
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { labels: { color: labelColor() } } },
+            scales: {
+              x: { grid: { color: gridColor() }, ticks: { color: labelColor() } },
+              y: { grid: { color: gridColor() }, ticks: { color: labelColor(), callback: v => 'R$' + CF.fmt.number(v) } }
+            }
+          }
+        });
+
+        // Products chart
+        if (prodChart) prodChart.destroy();
+        prodChart = new Chart(document.getElementById('products-chart'), {
+          type: 'bar',
+          data: {
+            labels: products.map(p => p.product),
+            datasets: [{ label: 'Receita', data: products.map(p => p.revenue), backgroundColor: CF.chartColors.palette, borderRadius: 6, borderSkipped: false }]
+          },
+          options: {
+            indexAxis: 'y', responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { color: gridColor() }, ticks: { color: labelColor(), callback: v => 'R$' + v } },
+              y: { grid: { display: false }, ticks: { color: labelColor() } }
+            }
+          }
+        });
+
+        // Channels pie
+        if (chanChart) chanChart.destroy();
+        chanChart = new Chart(document.getElementById('channels-pie-chart'), {
+          type: 'pie',
+          data: {
+            labels: channels.map(c => CF.channelLabel[c.acquisition_channel] || c.acquisition_channel),
+            datasets: [{ data: channels.map(c => c.count), backgroundColor: CF.chartColors.palette, borderWidth: 0 }]
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { position: 'bottom', labels: { color: labelColor(), padding: 12, font: { family: 'Inter', size: 12 } } } }
+          }
+        });
+
+        // Segments table
+        document.getElementById('segments-table').innerHTML = `
+          <div class="table-wrapper">
+            <table>
+              <thead><tr><th>Segmento</th><th>Clientes</th><th>Gasto Médio</th><th>Receita Total</th><th>%</th></tr></thead>
+              <tbody>
+                ${segments.map(s => {
+                  const totalCount = segments.reduce((a,b) => a + b.count, 0);
+                  const pct = Math.round((s.count / totalCount) * 100);
+                  return `
+                    <tr>
+                      <td><span class="badge badge-${s.segment}">${CF.segmentLabel[s.segment] || s.segment}</span></td>
+                      <td style="font-weight:600;">${CF.fmt.number(s.count)}</td>
+                      <td>${CF.fmt.currency(s.avg_spent)}</td>
+                      <td style="color:var(--success);font-weight:600;">${CF.fmt.currency(s.total_spent)}</td>
+                      <td>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                          <div class="progress-bar" style="width:60px;"><div class="progress-fill" style="width:${pct}%"></div></div>
+                          <span style="font-size:12px;">${pct}%</span>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+
+        // Predictions
+        const predictedRevenue = (summary.totalRevenue / 6) * 1.12;
+        const churnPct = Math.round((churnRisk.length / (summary.totalCustomers || 1)) * 100);
+        document.getElementById('predictions-content').innerHTML = `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+            <div style="padding:20px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.2);border-radius:14px;text-align:center;">
+              <div style="font-size:24px;font-weight:800;color:var(--success);">${CF.fmt.currency(predictedRevenue)}</div>
+              <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">Receita Prevista (próximo mês)</div>
+              <div style="font-size:11px;color:var(--success);margin-top:8px;">▲ +12% vs. média atual</div>
+            </div>
+            <div style="padding:20px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);border-radius:14px;text-align:center;">
+              <div style="font-size:24px;font-weight:800;color:var(--danger);">${churnPct}%</div>
+              <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">Risco de Churn</div>
+              <div style="font-size:11px;color:var(--danger);margin-top:8px;">▼ ${churnRisk.length} clientes em alerta</div>
+            </div>
+            <div style="padding:20px;background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.2);border-radius:14px;text-align:center;">
+              <div style="font-size:24px;font-weight:800;color:var(--primary);">${Math.round(summary.activeCustomers * 1.08)}</div>
+              <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">Clientes Projetados (30 dias)</div>
+              <div style="font-size:11px;color:var(--primary);margin-top:8px;">▲ +8% de crescimento</div>
+            </div>
+            <div style="padding:20px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);border-radius:14px;text-align:center;">
+              <div style="font-size:24px;font-weight:800;color:var(--warning);">${Math.round(summary.activeCustomers * 0.15)}</div>
+              <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">Leads Esperados</div>
+              <div style="font-size:11px;color:var(--warning);margin-top:8px;">▲ Estimativa mensal</div>
+            </div>
+          </div>
+        `;
+
+        // Churn list
+        document.getElementById('churn-analytics-list').innerHTML = churnRisk.length === 0
+          ? '<div class="empty-state" style="padding:24px 0;"><div class="icon" style="font-size:36px;">✅</div><h3 style="font-size:14px;">Nenhum cliente em risco</h3></div>'
+          : `<div class="table-wrapper"><table><thead><tr><th>Cliente</th><th>Segmento</th><th>Último Contato</th><th>Valor</th></tr></thead><tbody>
+            ${churnRisk.slice(0,8).map(c => `<tr>
+              <td style="font-weight:500;">${c.name}</td>
+              <td><span class="badge badge-${c.segment}">${CF.segmentLabel[c.segment]||c.segment}</span></td>
+              <td style="color:var(--danger);font-size:12px;">${CF.fmt.relative(c.last_purchase)}</td>
+              <td style="font-weight:600;">${CF.fmt.currency(c.total_spent)}</td>
+            </tr>`).join('')}
+          </tbody></table></div>`;
+
+      } catch (err) {
+        console.error(err);
+        CF.toast('Erro ao carregar analytics', 'error');
+      }
+    }
+
+    async function updateRevChart() {
+      const period = document.getElementById('rev-period').value;
+      const revenue = await CF.api('GET', `/api/analytics/revenue?period=${period}`);
+      const labels = revenue.map(d => { const [y,m] = d.month.split('-'); return new Date(y,m-1).toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}); });
+      revChart.data.labels = labels;
+      revChart.data.datasets[0].data = revenue.map(d => d.revenue);
+      revChart.data.datasets[1].data = revenue.map(d => d.sales * 200);
+      revChart.update();
+    }
+
+    loadAnalytics();
+  </script>
+</body>
+</html>

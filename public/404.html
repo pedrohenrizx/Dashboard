@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Página não encontrada – CustomerFlow Analytics</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    body { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--bg); padding: 24px; }
+    .container { text-align: center; max-width: 480px; }
+    .code { font-size: 120px; font-weight: 900; line-height: 1; background: linear-gradient(135deg, #6366f1, #0ea5e9); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .title { font-size: 28px; font-weight: 800; margin: 16px 0 8px; color: var(--text-primary); }
+    .desc { font-size: 15px; color: var(--text-secondary); margin-bottom: 32px; line-height: 1.6; }
+    .links { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
+    .emoji { font-size: 80px; animation: float 3s ease-in-out infinite; display: block; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container fade-in">
+    <span class="emoji">🔍</span>
+    <div class="code">404</div>
+    <h1 class="title">Página não encontrada</h1>
+    <p class="desc">A página que você está procurando não existe ou foi movida. Verifique o endereço ou volte ao painel.</p>
+    <div class="links">
+      <a href="/dashboard" class="btn btn-primary btn-lg">🏠 Ir para o Painel</a>
+      <a href="/customers" class="btn btn-secondary btn-lg">👥 Ver Clientes</a>
+    </div>
+    <div style="margin-top: 40px; padding: 16px; background: var(--bg-card); border-radius: 14px; border: 1px solid var(--border);">
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">Ou acesse rapidamente:</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;">
+        <a href="/analytics" class="btn btn-secondary btn-sm">📈 Analytics</a>
+        <a href="/nps" class="btn btn-secondary btn-sm">⭐ NPS</a>
+        <a href="/reports" class="btn btn-secondary btn-sm">📋 Relatórios</a>
+        <a href="/pricing" class="btn btn-secondary btn-sm">💎 Planos</a>
+      </div>
+    </div>
+  </div>
+  <script src="/js/app.js"></script>
+  <script>CF.theme.init();</script>
+</body>
+</html>

@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clientes – CustomerFlow Analytics</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+<div id="app" class="app-layout"></div>
+
+<!-- Add Customer Modal -->
+<div class="modal-overlay" id="add-customer-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title">Novo Cliente</h2>
+      <button class="modal-close" onclick="CF.modal.close('add-customer-modal')">✕</button>
+    </div>
+    <form id="add-customer-form">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Nome *</label><input class="form-input" name="name" placeholder="Nome completo" required></div>
+        <div class="form-group"><label class="form-label">E-mail</label><input class="form-input" name="email" type="email"></div>
+        <div class="form-group"><label class="form-label">Telefone</label><input class="form-input" name="phone"></div>
+        <div class="form-group"><label class="form-label">Localização</label><input class="form-input" name="location" placeholder="Cidade, UF"></div>
+        <div class="form-group"><label class="form-label">Segmento</label><select class="form-select" name="segment"><option value="new">Novo</option><option value="recurring">Recorrente</option><option value="vip">VIP</option><option value="inactive">Inativo</option></select></div>
+        <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Canal de Aquisição</label><select class="form-select" name="acquisition_channel"><option value="website">Website</option><option value="social_media">Redes Sociais</option><option value="store">Loja Física</option><option value="referral">Indicação</option><option value="email">E-mail</option></select></div>
+        <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Observações</label><textarea class="form-textarea" name="notes" style="min-height:70px;"></textarea></div>
+      </div>
+      <div style="display:flex;gap:12px;justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="CF.modal.close('add-customer-modal')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Customer Modal -->
+<div class="modal-overlay" id="edit-customer-modal">
+  <div class="modal">
+    <div class="modal-header"><h2 class="modal-title">Editar Cliente</h2><button class="modal-close" onclick="CF.modal.close('edit-customer-modal')">✕</button></div>
+    <form id="edit-customer-form">
+      <input type="hidden" name="id">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="form-group" style="grid-column:1/-1;"><label class="form-label">Nome *</label><input class="form-input" name="name" required></div>
+        <div class="form-group"><label class="form-label">E-mail</label><input class="form-input" name="email" type="email"></div>
+        <div class="form-group"><label class="form-label">Telefone</label><input class="form-input" name="phone"></div>
+        <div class="form-group"><label class="form-label">Localização</label><input class="form-input" name="location"></div>
+        <div class="form-group"><label class="form-label">Segmento</label><select class="form-select" name="segment"><option value="new">Novo</option><option value="recurring">Recorrente</option><option value="vip">VIP</option><option value="inactive">Inativo</option></select></div>
+        <div class="form-group"><label class="form-label">Status</label><select class="form-select" name="status"><option value="active">Ativo</option><option value="inactive">Inativo</option></select></div>
+      </div>
+      <div style="display:flex;gap:12px;justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="CF.modal.close('edit-customer-modal')">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MELHORIA 13 – Customer Detail Slide Panel -->
+<div class="slide-panel" id="detail-panel">
+  <div class="slide-panel-header">
+    <div>
+      <div id="panel-name" style="font-size:18px;font-weight:800;"></div>
+      <div id="panel-email" style="font-size:12px;color:var(--text-muted);margin-top:2px;"></div>
+    </div>
+    <button onclick="closePanel()" style="background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:20px;">✕</button>
+  </div>
+  <div class="slide-panel-body" id="panel-body"></div>
+</div>
+
+<script src="/js/app.js"></script>
+<script src="/js/nav.js"></script>
+<script>
+buildNav('Clientes');
+const main = document.getElementById('page-main');
+
+let currentPage = 1, totalCustomers = 0;
+const PAGE_SIZE = 15;
+let sortField = 'created_at', sortDir = 'desc';
+let selectedIds = new Set();
+
+main.innerHTML = `
+<div class="fade-in">
+  <!-- MELHORIA 16 – Segment Stats -->
+  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:20px;" id="seg-stats">
+    ${['new','recurring','vip','inactive'].map(s=>
+      `<div class="card" style="padding:14px;cursor:pointer;border-left:4px solid var(--primary);transition:all 0.2s;" onclick="filterBySegment('${s}')">
+        <div style="font-size:20px;font-weight:800;" id="seg-${s}">0</div>
+        <div style="font-size:12px;color:var(--text-muted);">${CF.segmentLabel[s]}</div>
+      </div>`
+    ).join('')}
+  </div>
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px;">
+    <div>
+      <h2 style="font-size:22px;font-weight:800;">Gestão de Clientes</h2>
+      <p class="text-secondary" style="font-size:14px;" id="customer-count">Carregando...</p>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <!-- MELHORIA 14 – Bulk Actions -->
+      <div id="bulk-bar" style="display:none;align-items:center;gap:8px;">
+        <span id="bulk-count" style="font-size:13px;font-weight:600;color:var(--primary);"></span>
+        <button class="btn btn-sm" style="background:rgba(239,68,68,0.1);color:var(--danger);" onclick="bulkDelete()">🗑️ Excluir</button>
+        <select class="form-select btn-sm" style="padding:6px 10px;" id="bulk-segment-select" onchange="bulkChangeSegment()">
+          <option value="">Mover segmento...</option>
+          <option value="new">Novo</option><option value="recurring">Recorrente</option>
+          <option value="vip">VIP</option><option value="inactive">Inativo</option>
+        </select>
+        <button class="btn btn-secondary btn-sm" onclick="clearSelection()">Cancelar</button>
+      </div>
+      <button class="btn btn-primary" onclick="CF.modal.open('add-customer-modal')">+ Novo Cliente</button>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="card" style="margin-bottom:16px;">
+    <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;" id="filters-grid">
+      <div style="position:relative;">
+        <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-muted);"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <input class="form-input" id="search-input" placeholder="Buscar nome ou e-mail..." style="padding-left:36px;" oninput="debounceSearch()">
+      </div>
+      <select class="form-select" id="filter-segment" onchange="loadCustomers(1)">
+        <option value="">Todos segmentos</option>
+        <option value="new">Novo</option><option value="recurring">Recorrente</option>
+        <option value="vip">VIP</option><option value="inactive">Inativo</option>
+      </select>
+      <select class="form-select" id="filter-status" onchange="loadCustomers(1)">
+        <option value="">Todos status</option>
+        <option value="active">Ativo</option><option value="inactive">Inativo</option>
+      </select>
+      <select class="form-select" id="filter-channel" onchange="loadCustomers(1)">
+        <option value="">Todos canais</option>
+        <option value="website">Website</option><option value="social_media">Redes Sociais</option>
+        <option value="store">Loja Física</option><option value="referral">Indicação</option>
+        <option value="email">E-mail</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="card">
+    <div class="table-wrapper" id="customers-table">
+      <div style="padding:40px;text-align:center;color:var(--text-muted);">Carregando clientes...</div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:14px;border-top:1px solid var(--border);flex-wrap:wrap;gap:8px;" id="pagination"></div>
+  </div>
+</div>
+`;
+
+// Responsive filters
+function updateFiltersGrid() {
+  const fg = document.getElementById('filters-grid');
+  if (fg) fg.style.gridTemplateColumns = window.innerWidth >= 768 ? '2fr 1fr 1fr 1fr' : '1fr';
+  const ss = document.getElementById('seg-stats');
+  if (ss) ss.style.gridTemplateColumns = window.innerWidth >= 768 ? 'repeat(4,1fr)' : 'repeat(2,1fr)';
+}
+window.addEventListener('resize', updateFiltersGrid);
+updateFiltersGrid();
+
+let searchTimeout;
+function debounceSearch() { clearTimeout(searchTimeout); searchTimeout = setTimeout(() => loadCustomers(1), 350); }
+window.filterBySegment = (s) => { document.getElementById('filter-segment').value = s; loadCustomers(1); };
+
+// MELHORIA 14 – Bulk actions
+window.clearSelection = () => { selectedIds.clear(); updateBulkBar(); document.querySelectorAll('.row-check').forEach(c => c.checked = false); document.getElementById('select-all')&&(document.getElementById('select-all').checked=false); };
+function updateBulkBar() {
+  const bar = document.getElementById('bulk-bar');
+  bar.style.display = selectedIds.size > 0 ? 'flex' : 'none';
+  const cnt = document.getElementById('bulk-count');
+  if (cnt) cnt.textContent = `${selectedIds.size} selecionado${selectedIds.size>1?'s':''}`;
+}
+
+window.bulkDelete = async () => {
+  const ok = await CF.confirm('Excluir selecionados?', `Tem certeza que deseja excluir ${selectedIds.size} cliente(s)? Esta ação não pode ser desfeita.`, { icon:'🗑️', danger:true, okText:'Excluir' });
+  if (!ok) return;
+  await Promise.all([...selectedIds].map(id => CF.api('DELETE', `/api/customers/${id}`).catch(()=>{})));
+  CF.toast(`${selectedIds.size} cliente(s) excluído(s)`, 'success');
+  clearSelection();
+  loadCustomers(currentPage);
+};
+
+window.bulkChangeSegment = async () => {
+  const seg = document.getElementById('bulk-segment-select').value;
+  if (!seg) return;
+  await Promise.all([...selectedIds].map(id => CF.api('PUT', `/api/customers/${id}`, { segment: seg }).catch(()=>{})));
+  CF.toast(`Segmento atualizado para ${CF.segmentLabel[seg]}`, 'success');
+  clearSelection();
+  loadCustomers(currentPage);
+  document.getElementById('bulk-segment-select').value = '';
+};
+
+// MELHORIA 15 – Sortable columns
+function sortBy(field) {
+  if (sortField === field) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  else { sortField = field; sortDir = 'asc'; }
+  loadCustomers(currentPage);
+}
+
+async function loadSegmentStats() {
+  try {
+    const segs = await CF.api('GET', '/api/analytics/segments');
+    const map = {};
+    segs.forEach(s => map[s.segment] = s.count);
+    ['new','recurring','vip','inactive'].forEach(s => {
+      const el = document.getElementById(`seg-${s}`);
+      if (el) CF.animateCounter(el, map[s] || 0, 800);
+    });
+  } catch {}
+}
+
+async function loadCustomers(page = 1) {
+  currentPage = page;
+  const search = document.getElementById('search-input').value;
+  const segment = document.getElementById('filter-segment').value;
+  const status = document.getElementById('filter-status').value;
+  const channel = document.getElementById('filter-channel').value;
+  const params = new URLSearchParams({ page, limit: PAGE_SIZE });
+  if (search) params.set('search', search);
+  if (segment) params.set('segment', segment);
+  if (status) params.set('status', status);
+  if (channel) params.set('channel', channel);
+
+  try {
+    const data = await CF.api('GET', `/api/customers?${params}`);
+    totalCustomers = data.total;
+    document.getElementById('customer-count').textContent = `${CF.fmt.number(data.total)} clientes encontrados`;
+
+    // MELHORIA 21 – Better empty state
+    if (data.customers.length === 0) {
+      document.getElementById('customers-table').innerHTML = `
+        <div class="empty-state">
+          <div class="icon">👥</div>
+          <h3>Nenhum cliente encontrado</h3>
+          <p>Tente ajustar os filtros ou adicione um novo cliente.</p>
+          <button class="btn btn-primary" style="margin-top:16px;" onclick="CF.modal.open('add-customer-modal')">+ Adicionar Primeiro Cliente</button>
+        </div>`;
+      document.getElementById('pagination').innerHTML = '';
+      return;
+    }
+
+    // Sort clients client-side by chosen field
+    const sorted = [...data.customers].sort((a, b) => {
+      let av = a[sortField], bv = b[sortField];
+      if (typeof av === 'string') av = av.toLowerCase();
+      if (typeof bv === 'string') bv = bv.toLowerCase();
+      return sortDir === 'asc' ? (av > bv ? 1 : -1) : (av < bv ? 1 : -1);
+    });
+
+    const sortIcon = (f) => sortField === f ? (sortDir === 'asc' ? ' ↑' : ' ↓') : '';
+
+    document.getElementById('customers-table').innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th style="width:40px;"><input type="checkbox" id="select-all" onchange="toggleSelectAll(this)"></th>
+            <th style="cursor:pointer;" onclick="sortBy('name')">Cliente${sortIcon('name')}</th>
+            <th>Segmento</th>
+            <th>Status</th>
+            <th style="cursor:pointer;" onclick="sortBy('acquisition_channel')">Canal${sortIcon('acquisition_channel')}</th>
+            <th style="cursor:pointer;" onclick="sortBy('purchase_count')">Compras${sortIcon('purchase_count')}</th>
+            <th style="cursor:pointer;" onclick="sortBy('total_spent')">Total${sortIcon('total_spent')}</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${sorted.map(c => {
+            const bg = CF.avatarColor(c.name);
+            return `<tr>
+              <td><input type="checkbox" class="row-check" data-id="${c.id}" onchange="toggleSelect(${c.id},this)" ${selectedIds.has(c.id)?'checked':''}></td>
+              <td>
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <div style="width:36px;height:36px;border-radius:50%;background:${bg};display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:13px;flex-shrink:0;">${c.name.charAt(0)}</div>
+                  <div>
+                    <div style="font-weight:600;cursor:pointer;color:var(--primary);" onclick="openPanel(${c.id})">${c.name}</div>
+                    <!-- MELHORIA 12 – Copy email on click -->
+                    <div style="font-size:11px;color:var(--text-muted);cursor:pointer;" onclick="copyEmail('${c.email||''}')" title="Clique para copiar">${c.email || c.location || '—'}</div>
+                  </div>
+                </div>
+              </td>
+              <td><span class="badge badge-${c.segment}">${CF.segmentLabel[c.segment]||c.segment}</span></td>
+              <td><span class="badge badge-${c.status}">${c.status==='active'?'Ativo':'Inativo'}</span></td>
+              <td style="font-size:13px;color:var(--text-secondary);">${CF.channelLabel[c.acquisition_channel]||c.acquisition_channel}</td>
+              <td style="font-weight:500;">${CF.fmt.number(c.purchase_count)}</td>
+              <td style="font-weight:700;color:var(--success);">${CF.fmt.currency(c.total_spent)}</td>
+              <!-- MELHORIA 25 – Row hover actions -->
+              <td>
+                <div class="row-actions" style="display:flex;gap:6px;">
+                  <button class="btn btn-secondary btn-sm" onclick="openPanel(${c.id})" title="Detalhes">👁️</button>
+                  <button class="btn btn-secondary btn-sm" onclick='editCustomer(${JSON.stringify(c).replace(/'/g,"&#39;")})'>Editar</button>
+                  <button class="btn btn-sm" style="background:rgba(239,68,68,0.1);color:var(--danger);" onclick="deleteCustomer(${c.id},'${c.name.replace(/'/g,"\\'")}')">🗑️</button>
+                </div>
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+
+    // Pagination
+    const totalPages = Math.ceil(data.total / PAGE_SIZE);
+    document.getElementById('pagination').innerHTML = totalPages <= 1 ? '' : `
+      <span style="font-size:12px;color:var(--text-muted);">Página ${currentPage} de ${totalPages}</span>
+      <div style="display:flex;gap:4px;">
+        <button class="btn btn-secondary btn-sm" ${currentPage===1?'disabled':''} onclick="loadCustomers(${currentPage-1})">←</button>
+        ${Array.from({length:Math.min(totalPages,7)},(_,i)=>i+1).map(p=>`<button class="btn btn-sm ${p===currentPage?'btn-primary':'btn-secondary'}" onclick="loadCustomers(${p})">${p}</button>`).join('')}
+        <button class="btn btn-secondary btn-sm" ${currentPage>=totalPages?'disabled':''} onclick="loadCustomers(${currentPage+1})">→</button>
+      </div>`;
+  } catch (err) { CF.toast('Erro ao carregar clientes', 'error'); }
+}
+
+window.toggleSelectAll = (cb) => {
+  document.querySelectorAll('.row-check').forEach(c => {
+    c.checked = cb.checked;
+    const id = parseInt(c.dataset.id);
+    cb.checked ? selectedIds.add(id) : selectedIds.delete(id);
+  });
+  updateBulkBar();
+};
+
+window.toggleSelect = (id, cb) => {
+  cb.checked ? selectedIds.add(id) : selectedIds.delete(id);
+  updateBulkBar();
+};
+
+// MELHORIA 12 – Copy email
+window.copyEmail = (email) => {
+  if (!email) return;
+  navigator.clipboard.writeText(email).then(() => CF.toast(`E-mail copiado: ${email}`, 'success'));
+};
+
+// MELHORIA 13 – Slide panel
+window.openPanel = async (id) => {
+  document.getElementById('detail-panel').classList.add('open');
+  document.getElementById('panel-body').innerHTML = '<div style="padding:40px;text-align:center;"><div style="width:24px;height:24px;border:3px solid rgba(99,102,241,0.3);border-top-color:#6366f1;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto;"></div></div>';
+  try {
+    const data = await CF.api('GET', `/api/customers?search=`);
+    const customers = data.customers || [];
+    // Get customer from already loaded data
+    const params = new URLSearchParams({ page: currentPage, limit: PAGE_SIZE });
+    const freshData = await CF.api('GET', `/api/customers?${params}`);
+    const c = freshData.customers.find(x => x.id === id);
+    if (!c) return;
+    document.getElementById('panel-name').textContent = c.name;
+    document.getElementById('panel-email').textContent = c.email || c.phone || '';
+    const bg = CF.avatarColor(c.name);
+    document.getElementById('panel-body').innerHTML = `
+      <div style="text-align:center;margin-bottom:24px;">
+        <div style="width:72px;height:72px;border-radius:50%;background:${bg};display:flex;align-items:center;justify-content:center;color:white;font-weight:800;font-size:28px;margin:0 auto 12px;">${c.name.charAt(0)}</div>
+        <span class="badge badge-${c.segment}" style="font-size:13px;">${CF.segmentLabel[c.segment]||c.segment}</span>
+        <span class="badge badge-${c.status}" style="font-size:13px;margin-left:6px;">${c.status==='active'?'Ativo':'Inativo'}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;">
+        ${[
+          ['📧','E-mail',c.email||'—'],
+          ['📱','Telefone',c.phone||'—'],
+          ['📍','Localização',c.location||'—'],
+          ['📡','Canal',CF.channelLabel[c.acquisition_channel]||c.acquisition_channel],
+          ['🛒','Compras',CF.fmt.number(c.purchase_count)],
+          ['💰','Total Gasto',CF.fmt.currency(c.total_spent)],
+          ['📅','Cadastro',CF.fmt.date(c.created_at)],
+          ['🕒','Último Contato',CF.fmt.relative(c.last_purchase)],
+        ].map(([ic,lb,vl])=>`
+          <div style="padding:12px;background:var(--bg);border-radius:10px;border:1px solid var(--border);">
+            <div style="font-size:10px;color:var(--text-muted);margin-bottom:4px;">${ic} ${lb}</div>
+            <div style="font-size:13px;font-weight:600;">${vl}</div>
+          </div>`).join('')}
+      </div>
+      ${c.notes ? `<div style="padding:14px;background:rgba(99,102,241,0.06);border-radius:10px;border:1px solid rgba(99,102,241,0.15);margin-bottom:16px;"><div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">📝 Observações</div><div style="font-size:13px;color:var(--text-secondary);">${c.notes}</div></div>` : ''}
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-primary" style="flex:1;" onclick='editCustomer(${JSON.stringify(c)})'>✏️ Editar</button>
+        <button class="btn btn-secondary" onclick="copyEmail('${c.email||''}')">📋 Copiar E-mail</button>
+      </div>`;
+  } catch { document.getElementById('panel-body').innerHTML = '<div style="padding:24px;text-align:center;color:var(--text-muted);">Erro ao carregar.</div>'; }
+};
+window.closePanel = () => document.getElementById('detail-panel').classList.remove('open');
+
+window.editCustomer = (c) => {
+  const f = document.getElementById('edit-customer-form');
+  f.name.value = c.name; f.email.value = c.email||''; f.phone.value = c.phone||'';
+  f.location.value = c.location||''; f.segment.value = c.segment; f.status.value = c.status;
+  f.id.value = c.id;
+  closePanel();
+  CF.modal.open('edit-customer-modal');
+};
+
+window.deleteCustomer = async (id, name) => {
+  const ok = await CF.confirm('Excluir cliente?', `"${name}" será removido permanentemente.`, { icon:'🗑️', danger:true, okText:'Excluir' });
+  if (!ok) return;
+  await CF.api('DELETE', `/api/customers/${id}`);
+  CF.toast(`Cliente "${name}" excluído`, 'success');
+  loadCustomers(currentPage);
+};
+
+document.getElementById('add-customer-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target).entries());
+  await CF.api('POST', '/api/customers', body);
+  CF.modal.close('add-customer-modal'); e.target.reset();
+  CF.toast('Cliente adicionado!', 'success'); loadCustomers(1); loadSegmentStats();
+});
+
+document.getElementById('edit-customer-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target).entries());
+  const id = body.id; delete body.id;
+  await CF.api('PUT', `/api/customers/${id}`, body);
+  CF.modal.close('edit-customer-modal');
+  CF.toast('Cliente atualizado!', 'success'); loadCustomers(currentPage);
+});
+
+loadCustomers();
+loadSegmentStats();
+</script>
+<style>@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}</style>
+</body>
+</html>

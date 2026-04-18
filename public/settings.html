@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Configurações – CustomerFlow Analytics</title>
+  <meta name="description" content="Gerencie sua conta, preferências e configurações do CustomerFlow Analytics.">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+  <div id="app" class="app-layout"></div>
+
+  <script src="/js/app.js"></script>
+  <script src="/js/nav.js"></script>
+  <script>
+    buildNav('Configurações');
+    const main = document.getElementById('page-main');
+
+    main.innerHTML = `
+      <div class="fade-in">
+        <div style="margin-bottom:24px;">
+          <h2 style="font-size:22px;font-weight:800;">Configurações</h2>
+          <p class="text-secondary" style="font-size:14px;margin-top:2px;">Gerencie sua conta e preferências</p>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr;gap:20px;" id="settings-grid">
+          <!-- Profile -->
+          <div class="card">
+            <div class="card-header" style="margin-bottom:24px;">
+              <div class="card-title">👤 Perfil</div>
+            </div>
+            <div id="profile-section">
+              <div style="display:flex;align-items:center;gap:16px;margin-bottom:24px;">
+                <div id="profile-avatar" style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#0ea5e9);display:flex;align-items:center;justify-content:center;color:white;font-size:28px;font-weight:700;overflow:hidden;flex-shrink:0;"></div>
+                <div>
+                  <div id="profile-name" style="font-size:20px;font-weight:700;"></div>
+                  <div id="profile-email" style="font-size:14px;color:var(--text-muted);"></div>
+                  <div id="profile-plan" style="margin-top:6px;"></div>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <a href="/pricing" class="btn btn-primary btn-sm">⭐ Fazer Upgrade Pro</a>
+                <button class="btn btn-secondary btn-sm" onclick="logout()">🚪 Sair da Conta</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Appearance -->
+          <div class="card">
+            <div class="card-header" style="margin-bottom:24px;">
+              <div class="card-title">🎨 Aparência</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Tema</label>
+              <div style="display:flex;gap:12px;margin-top:8px;">
+                <button class="btn btn-secondary" id="theme-light-btn" onclick="setTheme('light')" style="flex:1;gap:8px;">☀️ Claro</button>
+                <button class="btn btn-secondary" id="theme-dark-btn" onclick="setTheme('dark')" style="flex:1;gap:8px;">🌙 Escuro</button>
+              </div>
+            </div>
+            <div class="form-group" style="margin-top:16px;">
+              <label class="form-label">Idioma</label>
+              <select class="form-select">
+                <option value="pt-BR" selected>🇧🇷 Português (Brasil)</option>
+                <option value="en">🇺🇸 English</option>
+                <option value="es">🇪🇸 Español</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Data -->
+          <div class="card">
+            <div class="card-header" style="margin-bottom:24px;">
+              <div class="card-title">📊 Dados e Privacidade</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:14px;background:var(--bg);border-radius:12px;border:1px solid var(--border);">
+                <div>
+                  <div style="font-weight:500;font-size:14px;">Exportar todos os dados</div>
+                  <div style="font-size:12px;color:var(--text-muted);">Baixe todos os seus clientes em CSV</div>
+                </div>
+                <a href="/reports" class="btn btn-secondary btn-sm">Exportar</a>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:14px;background:var(--bg);border-radius:12px;border:1px solid var(--border);">
+                <div>
+                  <div style="font-weight:500;font-size:14px;">Histórico de Pagamentos</div>
+                  <div style="font-size:12px;color:var(--text-muted);">Visualize suas transações</div>
+                </div>
+                <button class="btn btn-secondary btn-sm" onclick="loadPaymentHistory()">Ver</button>
+              </div>
+            </div>
+            <div id="payment-history" style="margin-top:16px;"></div>
+          </div>
+
+          <!-- About -->
+          <div class="card">
+            <div class="card-header" style="margin-bottom:24px;">
+              <div class="card-title">ℹ️ Sobre o CustomerFlow</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);">
+                <span style="font-size:14px;color:var(--text-secondary);">Versão</span>
+                <span style="font-weight:600;">1.0.0</span>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border);">
+                <span style="font-size:14px;color:var(--text-secondary);">Plataforma</span>
+                <span style="font-weight:600;">Web (HTML + Node.js + SQLite)</span>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 0;">
+                <span style="font-size:14px;color:var(--text-secondary);">Licença</span>
+                <span style="font-weight:600;">Gratuito para sempre</span>
+              </div>
+            </div>
+            <div style="margin-top:20px;padding:16px;background:linear-gradient(135deg,rgba(99,102,241,0.1),rgba(14,165,233,0.1));border-radius:14px;border:1px solid rgba(99,102,241,0.2);">
+              <p style="font-size:13px;color:var(--text-secondary);line-height:1.6;">
+                CustomerFlow Analytics é uma plataforma 100% gratuita para gestão e análise de clientes. Desenvolvido com foco em simplicidade, dados e privacidade.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    function updateSettingsGrid() {
+      const el = document.getElementById('settings-grid');
+      if (el) el.style.gridTemplateColumns = window.innerWidth >= 1024 ? 'repeat(2,1fr)' : '1fr';
+    }
+    window.addEventListener('resize', updateSettingsGrid);
+    updateSettingsGrid();
+
+    function setTheme(t) {
+      CF.theme.set(t);
+      const lightBtn = document.getElementById('theme-light-btn');
+      const darkBtn = document.getElementById('theme-dark-btn');
+      lightBtn.className = `btn btn-sm ${t === 'light' ? 'btn-primary' : 'btn-secondary'}`;
+      darkBtn.className = `btn btn-sm ${t === 'dark' ? 'btn-primary' : 'btn-secondary'}`;
+      lightBtn.style.flex = '1';
+      darkBtn.style.flex = '1';
+    }
+
+    // Init theme buttons
+    const currentTheme = CF.theme.get();
+    setTheme(currentTheme);
+
+    async function logout() {
+      if (!confirm('Deseja sair da sua conta?')) return;
+      try {
+        await CF.api('POST', '/api/auth/logout');
+        window.location.href = '/login';
+      } catch { window.location.href = '/login'; }
+    }
+
+    async function loadPaymentHistory() {
+      try {
+        const payments = await CF.api('GET', '/api/payments/history');
+        if (payments.length === 0) {
+          document.getElementById('payment-history').innerHTML = `<div style="text-align:center;padding:16px;font-size:13px;color:var(--text-muted);">Nenhum pagamento encontrado</div>`;
+          return;
+        }
+        document.getElementById('payment-history').innerHTML = `
+          <div class="table-wrapper">
+            <table>
+              <thead><tr><th>Data</th><th>Plano</th><th>Valor</th><th>Status</th><th>ID</th></tr></thead>
+              <tbody>
+                ${payments.map(p => `<tr>
+                  <td style="font-size:12px;">${CF.fmt.date(p.created_at)}</td>
+                  <td><span class="badge badge-${p.status === 'completed' ? 'active' : 'inactive'}">${p.plan}</span></td>
+                  <td style="font-weight:600;">${CF.fmt.currency(p.amount)}</td>
+                  <td style="color:${p.status === 'completed' ? 'var(--success)' : 'var(--danger)'};">${p.status === 'completed' ? '✓ Confirmado' : p.status}</td>
+                  <td style="font-size:11px;color:var(--text-muted);">${p.transaction_id || '—'}</td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch { CF.toast('Erro ao carregar histórico', 'error'); }
+    }
+
+    // Load user profile
+    CF.auth.checkSession().then(user => {
+      if (!user) return;
+      const avatar = document.getElementById('profile-avatar');
+      if (user.photo_url) {
+        avatar.innerHTML = `<img src="${user.photo_url}" style="width:100%;height:100%;object-fit:cover;">`;
+      } else {
+        avatar.textContent = (user.name || 'U').charAt(0).toUpperCase();
+      }
+      document.getElementById('profile-name').textContent = user.name || 'Usuário';
+      document.getElementById('profile-email').textContent = user.email || '';
+      document.getElementById('profile-plan').innerHTML = user.plan === 'pro'
+        ? '<span class="plan-badge pro">⭐ Plano Pro</span>'
+        : '<span class="plan-badge free">Plano Gratuito</span>';
+    });
+  </script>
+</body>
+</html>

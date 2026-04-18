@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Relatórios – CustomerFlow Analytics</title>
+  <meta name="description" content="Gere e exporte relatórios personalizados sobre sua base de clientes.">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div id="app" class="app-layout"></div>
+
+  <script src="/js/app.js"></script>
+  <script src="/js/nav.js"></script>
+  <script>
+    buildNav('Relatórios');
+    const main = document.getElementById('page-main');
+
+    main.innerHTML = `
+      <div class="fade-in">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h2 style="font-size:22px;font-weight:800;">Relatórios</h2>
+            <p class="text-secondary" style="font-size:14px;margin-top:2px;">Resumos completos e exportação de dados</p>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-secondary" onclick="printReport()">
+              <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+              Imprimir / PDF
+            </button>
+            <button class="btn btn-primary" onclick="exportCSV()">
+              <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Exportar CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Summary Cards -->
+        <div id="report-summary"></div>
+
+        <!-- Top Customers -->
+        <div class="card" style="margin-bottom:20px;" id="top-customers-card">
+          <div class="card-header">
+            <div><div class="card-title">🏆 Top 5 Clientes</div><div class="card-subtitle">Maiores compradores</div></div>
+          </div>
+          <div id="top-customers-table"></div>
+        </div>
+
+        <!-- Charts row -->
+        <div class="charts-grid" id="report-charts">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Receita por Mês</div></div>
+            <canvas id="report-revenue-chart" height="120"></canvas>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">Status dos Clientes</div></div>
+            <canvas id="report-status-chart" height="180"></canvas>
+          </div>
+        </div>
+      </div>
+    `;
+
+    let reportData = null;
+
+    async function loadReports() {
+      try {
+        const [summary, revenue, segments] = await Promise.all([
+          CF.api('GET', '/api/reports/summary'),
+          CF.api('GET', '/api/analytics/revenue?period=6m'),
+          CF.api('GET', '/api/analytics/segments')
+        ]);
+
+        reportData = { summary, revenue, segments };
+        const s = summary;
+        const retentionRate = s.totalCustomers > 0 ? Math.round((s.activeCustomers / s.totalCustomers) * 100) : 0;
+
+        document.getElementById('report-summary').innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:20px;" id="report-kpis">
+            <div class="card" style="text-align:center;">
+              <div style="font-size:36px;font-weight:900;color:var(--primary);">${CF.fmt.number(s.totalCustomers)}</div>
+              <div style="font-size:13px;color:var(--text-secondary);margin-top:4px;">Total de Clientes</div>
+              <div style="font-size:12px;color:var(--success);margin-top:4px;">${s.activeCustomers} ativos</div>
+            </div>
+            <div class="card" style="text-align:center;">
+              <div style="font-size:30px;font-weight:900;color:var(--success);">${CF.fmt.currency(s.totalRevenue)}</div>
+              <div style="font-size:13px;color:var(--text-secondary);margin-top:4px;">Receita Total</div>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">${CF.fmt.number(s.totalSales)} vendas</div>
+            </div>
+            <div class="card" style="text-align:center;">
+              <div style="font-size:36px;font-weight:900;color:var(--secondary);">${retentionRate}%</div>
+              <div style="font-size:13px;color:var(--text-secondary);margin-top:4px;">Taxa de Retenção</div>
+              <div class="progress-bar" style="margin-top:8px;"><div class="progress-fill" style="width:${retentionRate}%;background:linear-gradient(90deg,#0ea5e9,#6366f1);"></div></div>
+            </div>
+            <div class="card" style="text-align:center;">
+              <div style="font-size:36px;font-weight:900;color:var(--warning);">${s.avgNPS}</div>
+              <div style="font-size:13px;color:var(--text-secondary);margin-top:4px;">NPS Médio</div>
+              <div style="font-size:12px;color:${s.avgNPS >= 7 ? 'var(--success)' : 'var(--danger)'};margin-top:4px;">${s.avgNPS >= 7 ? '😊 Bom' : '😟 Atenção'}</div>
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:20px;">📅 Relatório gerado em: ${CF.fmt.dateTime(s.generatedAt)}</div>
+        `;
+
+        // Responsive grid
+        function updateReportKPIs() {
+          const el = document.getElementById('report-kpis');
+          if (el) el.style.gridTemplateColumns = window.innerWidth >= 768 ? 'repeat(4,1fr)' : 'repeat(2,1fr)';
+        }
+        window.addEventListener('resize', updateReportKPIs);
+        updateReportKPIs();
+
+        // Top customers table
+        document.getElementById('top-customers-table').innerHTML = `
+          <div class="table-wrapper">
+            <table>
+              <thead><tr><th>#</th><th>Cliente</th><th>E-mail</th><th>Segmento</th><th>Compras</th><th>Total Gasto</th></tr></thead>
+              <tbody>
+                ${s.topCustomers.map((c, i) => `
+                  <tr>
+                    <td><div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#0ea5e9);display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:12px;">${i+1}</div></td>
+                    <td style="font-weight:600;">${c.name}</td>
+                    <td style="font-size:12px;color:var(--text-muted);">${c.email || '—'}</td>
+                    <td><span class="badge badge-${c.segment}">${CF.segmentLabel[c.segment]||c.segment}</span></td>
+                    <td>${CF.fmt.number(c.purchase_count)}</td>
+                    <td style="font-weight:700;color:var(--success);">${CF.fmt.currency(c.total_spent)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+
+        // Revenue chart
+        const isDark = CF.theme.get() === 'dark';
+        const labelColor = isDark ? '#94a3b8' : '#64748b';
+        const gridColor = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
+
+        const labels = revenue.map(d => { const [y,m] = d.month.split('-'); return new Date(y,m-1).toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}); });
+        new Chart(document.getElementById('report-revenue-chart'), {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Receita',
+              data: revenue.map(d => d.revenue),
+              borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,0.1)',
+              fill: true, tension: 0.4, pointBackgroundColor: '#6366f1'
+            }]
+          },
+          options: {
+            responsive: true, plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { color: gridColor }, ticks: { color: labelColor } },
+              y: { grid: { color: gridColor }, ticks: { color: labelColor, callback: v => 'R$' + CF.fmt.number(v) } }
+            }
+          }
+        });
+
+        // Status chart
+        const activeCount = s.activeCustomers;
+        const inactiveCount = s.totalCustomers - s.activeCustomers;
+        new Chart(document.getElementById('report-status-chart'), {
+          type: 'doughnut',
+          data: {
+            labels: ['Ativos', 'Inativos'],
+            datasets: [{ data: [activeCount, inactiveCount], backgroundColor: ['rgba(16,185,129,0.8)', 'rgba(239,68,68,0.6)'], borderWidth: 0 }]
+          },
+          options: {
+            responsive: true, cutout: '65%',
+            plugins: { legend: { position: 'bottom', labels: { color: labelColor, padding: 16, font: { family: 'Inter', size: 13 } } } }
+          }
+        });
+
+      } catch (err) {
+        console.error(err);
+        CF.toast('Erro ao carregar relatório', 'error');
+      }
+    }
+
+    function printReport() {
+      window.print();
+    }
+
+    async function exportCSV() {
+      try {
+        const data = await CF.api('GET', '/api/customers?limit=1000');
+        const headers = ['ID', 'Nome', 'Email', 'Telefone', 'Localização', 'Segmento', 'Status', 'Canal', 'Compras', 'Total Gasto', 'Cadastro'];
+        const rows = data.customers.map(c => [
+          c.id, c.name, c.email, c.phone, c.location,
+          CF.segmentLabel[c.segment] || c.segment, c.status === 'active' ? 'Ativo' : 'Inativo',
+          CF.channelLabel[c.acquisition_channel] || c.acquisition_channel,
+          c.purchase_count, c.total_spent.toFixed(2), CF.fmt.date(c.created_at)
+        ]);
+        const csv = [headers, ...rows].map(r => r.map(v => `"${v || ''}"`).join(',')).join('\n');
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `clientes_${new Date().toISOString().slice(0,10)}.csv`;
+        a.click(); URL.revokeObjectURL(url);
+        CF.toast('CSV exportado com sucesso!', 'success');
+      } catch (err) {
+        CF.toast('Erro ao exportar CSV', 'error');
+      }
+    }
+
+    loadReports();
+  </script>
+</body>
+</html>

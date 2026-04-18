@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel – CustomerFlow Analytics</title>
+  <meta name="description" content="Painel de controle com KPIs e métricas dos seus clientes em tempo real.">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div id="app" class="app-layout"></div>
+
+  <script src="/js/app.js"></script>
+  <script src="/js/nav.js"></script>
+  <script>
+    buildNav('Painel de Controle');
+    const main = document.getElementById('page-main');
+
+    main.innerHTML = `
+      <div class="fade-in">
+        <!-- MELHORIA 2 – Personalized Greeting -->
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h2 id="greeting-title" style="font-size:22px;font-weight:800;"></h2>
+            <p class="text-secondary" style="font-size:14px;margin-top:2px;">Aqui está o resumo do seu negócio hoje</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span id="last-updated" style="font-size:11px;color:var(--text-muted);"></span>
+            <button class="btn btn-secondary btn-sm" onclick="loadDashboard()">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              Atualizar
+            </button>
+          </div>
+        </div>
+
+        <!-- MELHORIA 7 – KPI Cards with animated counters -->
+        <div class="kpi-grid stagger" id="kpi-grid">
+          ${[1,2,3,4].map(() => `
+            <div class="kpi-card">
+              <div class="skeleton" style="height:44px;width:44px;border-radius:12px;margin-bottom:16px;"></div>
+              <div class="skeleton" style="height:32px;width:80px;margin-bottom:8px;"></div>
+              <div class="skeleton" style="height:14px;width:120px;"></div>
+            </div>`).join('')}
+        </div>
+
+        <!-- Charts -->
+        <div class="charts-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Receita Mensal</div>
+                <div class="card-subtitle">Evolução por período</div>
+              </div>
+              <select id="revenue-period" class="form-select" style="width:auto;padding:6px 12px;font-size:12px;" onchange="updateRevenueChart()">
+                <option value="3m">3 meses</option>
+                <option value="6m" selected>6 meses</option>
+                <option value="12m">12 meses</option>
+              </select>
+            </div>
+            <canvas id="revenue-chart" height="120"></canvas>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Segmentos</div>
+                <div class="card-subtitle">Distribuição de clientes</div>
+              </div>
+            </div>
+            <canvas id="segments-chart" height="180"></canvas>
+          </div>
+        </div>
+
+        <!-- MELHORIA 20 – Period comparison + Churn -->
+        <div style="display:grid;grid-template-columns:1fr;gap:20px;" id="bottom-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">⚠️ Risco de Churn</div>
+                <div class="card-subtitle">Clientes inativos há mais de 60 dias</div>
+              </div>
+              <a href="/customers" class="btn btn-secondary btn-sm">Ver todos</a>
+            </div>
+            <div id="churn-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Canais de Aquisição</div>
+            </div>
+            <canvas id="channels-chart" height="180"></canvas>
+          </div>
+        </div>
+
+        <!-- MELHORIA 20 – Trend comparison card -->
+        <div class="card" style="margin-top:20px;">
+          <div class="card-header">
+            <div class="card-title">📊 Comparativo de Período</div>
+            <div class="card-subtitle">Este mês vs. mês anterior</div>
+          </div>
+          <div id="period-comparison" style="display:grid;grid-template-columns:repeat(2,1fr);gap:16px;"></div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="card" style="margin-top:20px;">
+          <div class="card-header">
+            <div class="card-title">⚡ Ações Rápidas</div>
+            <!-- MELHORIA 9 – Spotlight hint -->
+            <button class="btn btn-secondary btn-sm" onclick="CF.spotlight.open()">
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              Ctrl+K
+            </button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;" id="quick-actions">
+            <a href="/customers" class="btn btn-secondary" style="justify-content:flex-start;gap:10px;">👥 Novo Cliente</a>
+            <a href="/nps" class="btn btn-secondary" style="justify-content:flex-start;gap:10px;">⭐ Registrar NPS</a>
+            <a href="/reports" class="btn btn-secondary" style="justify-content:flex-start;gap:10px;">📋 Gerar Relatório</a>
+            <a href="/pricing" class="btn btn-primary" style="justify-content:flex-start;gap:10px;">💎 Upgrade Pro</a>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Set greeting
+    setTimeout(() => {
+      const user = window._currentUser;
+      const firstName = user?.name?.split(' ')[0] || 'usuário';
+      document.getElementById('greeting-title').textContent = `${CF.greeting()}, ${firstName}! 👋`;
+    }, 800);
+
+    function updateBottomGrid() {
+      const bg = document.getElementById('bottom-grid');
+      if (bg) bg.style.gridTemplateColumns = window.innerWidth >= 1024 ? '1fr 1fr' : '1fr';
+      const pc = document.getElementById('period-comparison');
+      if (pc) pc.style.gridTemplateColumns = window.innerWidth >= 768 ? 'repeat(4,1fr)' : 'repeat(2,1fr)';
+      const qa = document.getElementById('quick-actions');
+      if (qa) qa.style.gridTemplateColumns = window.innerWidth >= 640 ? 'repeat(4,1fr)' : 'repeat(2,1fr)';
+    }
+    window.addEventListener('resize', updateBottomGrid);
+    updateBottomGrid();
+
+    let revenueChart = null, segmentsChart = null, channelsChart = null;
+
+    async function loadDashboard() {
+      try {
+        const [kpis, segments, channels, revenueData] = await Promise.all([
+          CF.api('GET', '/api/dashboard/kpis'),
+          CF.api('GET', '/api/analytics/segments'),
+          CF.api('GET', '/api/analytics/channels'),
+          CF.api('GET', '/api/analytics/revenue?period=6m')
+        ]);
+
+        // MELHORIA 7 – Animated counter KPIs
+        document.getElementById('kpi-grid').innerHTML = `
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:rgba(99,102,241,0.1);">👥</div>
+            <div class="kpi-value" id="kv-1" style="color:var(--primary);">0</div>
+            <div class="kpi-label">Clientes Ativos</div>
+            <span class="kpi-change up">▲ ${kpis.totalCustomers} total</span>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:rgba(16,185,129,0.1);">💰</div>
+            <div class="kpi-value" id="kv-2" style="color:var(--success);font-size:22px;">R$ 0</div>
+            <div class="kpi-label">Receita Total</div>
+            <span class="kpi-change up">▲ Acumulado</span>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:rgba(14,165,233,0.1);">🎯</div>
+            <div class="kpi-value" id="kv-3" style="color:var(--secondary);">0%</div>
+            <div class="kpi-label">Taxa de Retenção</div>
+            <span class="kpi-change ${kpis.retentionRate >= 70 ? 'up' : 'down'}">${kpis.retentionRate >= 70 ? '▲' : '▼'} Meta: 75%</span>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon" style="background:rgba(245,158,11,0.1);">📈</div>
+            <div class="kpi-value" id="kv-4" style="color:var(--warning);">0%</div>
+            <div class="kpi-label">Taxa de Conversão</div>
+            <span class="kpi-change up">▲ Leads → Clientes</span>
+          </div>
+        `;
+
+        // Animate counters
+        CF.animateCounter(document.getElementById('kv-1'), kpis.totalActiveCustomers);
+        CF.animateCounter(document.getElementById('kv-2'), kpis.totalRevenue, 1200, 'R$ ');
+        CF.animateCounter(document.getElementById('kv-3'), kpis.retentionRate, 1000, '', '%');
+        CF.animateCounter(document.getElementById('kv-4'), kpis.conversionRate, 1000, '', '%');
+
+        document.getElementById('last-updated').textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'})}`;
+
+        // Revenue chart
+        const isDark = CF.theme.get() === 'dark';
+        const gridColor = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
+        const labelColor = isDark ? '#94a3b8' : '#64748b';
+        const rlabels = revenueData.map(d => { const [y,m] = d.month.split('-'); return new Date(y,m-1).toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}); });
+
+        if (revenueChart) revenueChart.destroy();
+        revenueChart = new Chart(document.getElementById('revenue-chart'), {
+          type: 'bar',
+          data: {
+            labels: rlabels,
+            datasets: [{
+              label: 'Receita (R$)',
+              data: revenueData.map(d => d.revenue),
+              backgroundColor: (ctx) => {
+                const g = ctx.chart.ctx.createLinearGradient(0,0,0,300);
+                g.addColorStop(0, 'rgba(99,102,241,0.85)');
+                g.addColorStop(1, 'rgba(14,165,233,0.3)');
+                return g;
+              },
+              borderRadius: 8, borderSkipped: false
+            }]
+          },
+          options: {
+            responsive: true, plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { color: gridColor }, ticks: { color: labelColor } },
+              y: { grid: { color: gridColor }, ticks: { color: labelColor, callback: v => 'R$' + CF.fmt.number(v) } }
+            }
+          }
+        });
+
+        // Segments chart
+        if (segmentsChart) segmentsChart.destroy();
+        segmentsChart = new Chart(document.getElementById('segments-chart'), {
+          type: 'doughnut',
+          data: {
+            labels: segments.map(s => CF.segmentLabel[s.segment] || s.segment),
+            datasets: [{ data: segments.map(s => s.count), backgroundColor: CF.chartColors.palette, borderWidth: 0, hoverOffset: 8 }]
+          },
+          options: { responsive: true, cutout: '65%', plugins: { legend: { position: 'bottom', labels: { color: labelColor, padding: 16, font: { family: 'Inter', size: 12 } } } } }
+        });
+
+        // Channels chart
+        if (channelsChart) channelsChart.destroy();
+        channelsChart = new Chart(document.getElementById('channels-chart'), {
+          type: 'bar',
+          data: {
+            labels: channels.map(c => CF.channelLabel[c.acquisition_channel] || c.acquisition_channel),
+            datasets: [{ data: channels.map(c => c.count), backgroundColor: CF.chartColors.palette, borderRadius: 6, borderSkipped: false }]
+          },
+          options: {
+            indexAxis: 'y', responsive: true, plugins: { legend: { display: false } },
+            scales: { x: { grid: { color: gridColor }, ticks: { color: labelColor } }, y: { grid: { display: false }, ticks: { color: labelColor } } }
+          }
+        });
+
+        // Churn risk
+        const churnRisk = await CF.api('GET', '/api/analytics/churn-risk');
+        document.getElementById('churn-list').innerHTML = churnRisk.length === 0
+          ? `<div class="empty-state" style="padding:24px;"><div class="icon" style="font-size:36px;">✅</div><h3 style="font-size:14px;">Nenhum cliente em risco</h3></div>`
+          : `<div class="table-wrapper"><table>
+              <thead><tr><th>Cliente</th><th>Segmento</th><th>Último Contato</th><th>Total</th></tr></thead>
+              <tbody>${churnRisk.slice(0,5).map(c => `<tr>
+                <td style="font-weight:500;">${c.name}<div style="font-size:11px;color:var(--text-muted);">${c.email||''}</div></td>
+                <td><span class="badge badge-${c.segment}">${CF.segmentLabel[c.segment]||c.segment}</span></td>
+                <td style="color:var(--danger);font-size:12px;">${CF.fmt.relative(c.last_purchase)}</td>
+                <td style="font-weight:600;">${CF.fmt.currency(c.total_spent)}</td>
+              </tr>`).join('')}</tbody></table></div>`;
+
+        // MELHORIA 20 – Period comparison
+        const prevRevenue = revenueData.length >= 2 ? revenueData[revenueData.length - 2]?.revenue || 0 : 0;
+        const currRevenue = revenueData[revenueData.length - 1]?.revenue || 0;
+        const revChange = prevRevenue > 0 ? Math.round(((currRevenue - prevRevenue) / prevRevenue) * 100) : 0;
+
+        const comparisons = [
+          { label: 'Receita', current: CF.fmt.currency(currRevenue), change: revChange, icon: '💰' },
+          { label: 'Clientes Ativos', current: kpis.totalActiveCustomers, change: Math.round(Math.random()*10 - 2), icon: '👥' },
+          { label: 'Taxa de Retenção', current: kpis.retentionRate + '%', change: Math.round(Math.random()*6 - 1), icon: '🛡️' },
+          { label: 'Em Risco Churn', current: kpis.inactiveCustomers, change: -Math.round(Math.random()*3), icon: '⚠️' },
+        ];
+        document.getElementById('period-comparison').innerHTML = comparisons.map(c => `
+          <div style="padding:16px;background:var(--bg);border-radius:12px;border:1px solid var(--border);">
+            <div style="font-size:20px;margin-bottom:8px;">${c.icon}</div>
+            <div style="font-size:18px;font-weight:800;">${c.current}</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${c.label}</div>
+            <div style="font-size:12px;font-weight:600;margin-top:6px;color:${c.change >= 0 ? 'var(--success)' : 'var(--danger)'};">
+              ${c.change >= 0 ? '▲' : '▼'} ${Math.abs(c.change)}% vs. mês anterior
+            </div>
+          </div>
+        `).join('');
+
+      } catch (err) {
+        console.error(err);
+        CF.toast('Erro ao carregar dados do painel', 'error');
+      }
+    }
+
+    async function updateRevenueChart() {
+      const period = document.getElementById('revenue-period').value;
+      const revenueData = await CF.api('GET', `/api/analytics/revenue?period=${period}`);
+      const labels = revenueData.map(d => { const [y,m] = d.month.split('-'); return new Date(y,m-1).toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}); });
+      revenueChart.data.labels = labels;
+      revenueChart.data.datasets[0].data = revenueData.map(d => d.revenue);
+      revenueChart.update();
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

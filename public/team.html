@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Colaboração – CustomerFlow Analytics</title>
+  <meta name="description" content="Espaço colaborativo para compartilhar insights e notas com sua equipe.">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+  <div id="app" class="app-layout"></div>
+
+  <!-- Add Note Modal -->
+  <div class="modal-overlay" id="add-note-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title">Nova Nota</h2>
+        <button class="modal-close" onclick="CF.modal.close('add-note-modal')">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="add-note-form">
+        <div class="form-group">
+          <label class="form-label">Título *</label>
+          <input class="form-input" name="title" placeholder="Título da nota..." required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Conteúdo</label>
+          <textarea class="form-textarea" name="content" placeholder="Descreva o insight, tarefa ou observação..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Prioridade</label>
+          <select class="form-select" name="priority">
+            <option value="low">Baixa</option>
+            <option value="normal" selected>Normal</option>
+            <option value="high">Alta</option>
+            <option value="urgent">Urgente</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:12px;justify-content:flex-end;margin-top:8px;">
+          <button type="button" class="btn btn-secondary" onclick="CF.modal.close('add-note-modal')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Nota</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script src="/js/nav.js"></script>
+  <script>
+    buildNav('Colaboração');
+    const main = document.getElementById('page-main');
+
+    const priorityConfig = {
+      low: { label: 'Baixa', color: '#94a3b8', bg: 'rgba(148,163,184,0.1)' },
+      normal: { label: 'Normal', color: '#6366f1', bg: 'rgba(99,102,241,0.1)' },
+      high: { label: 'Alta', color: '#f59e0b', bg: 'rgba(245,158,11,0.1)' },
+      urgent: { label: 'Urgente', color: '#ef4444', bg: 'rgba(239,68,68,0.1)' }
+    };
+
+    main.innerHTML = `
+      <div class="fade-in">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px;">
+          <div>
+            <h2 style="font-size:22px;font-weight:800;">Colaboração em Equipe</h2>
+            <p class="text-secondary" style="font-size:14px;margin-top:2px;">Compartilhe insights e organize tarefas</p>
+          </div>
+          <button class="btn btn-primary" onclick="CF.modal.open('add-note-modal')">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            Nova Nota
+          </button>
+        </div>
+
+        <!-- Notifications -->
+        <div class="card" style="margin-bottom:20px;">
+          <div class="card-header">
+            <div><div class="card-title">🔔 Notificações</div><div class="card-subtitle">Alertas recentes do sistema</div></div>
+            <button class="btn btn-secondary btn-sm" onclick="markAllRead()">Marcar todas como lidas</button>
+          </div>
+          <div id="notifications-list"></div>
+        </div>
+
+        <!-- Notes Grid -->
+        <div class="card-header" style="margin-bottom:16px;">
+          <div>
+            <div style="font-size:16px;font-weight:700;">📋 Notas e Insights</div>
+            <div style="font-size:13px;color:var(--text-muted);margin-top:2px;" id="notes-count"></div>
+          </div>
+          <div style="display:flex;gap:6px;" id="priority-filter">
+            <button class="btn btn-secondary btn-sm active-filter" onclick="filterNotes('all')" id="filter-all">Todas</button>
+            <button class="btn btn-secondary btn-sm" onclick="filterNotes('urgent')" id="filter-urgent">🔴 Urgente</button>
+            <button class="btn btn-secondary btn-sm" onclick="filterNotes('high')" id="filter-high">🟡 Alta</button>
+            <button class="btn btn-secondary btn-sm" onclick="filterNotes('normal')" id="filter-normal">🔵 Normal</button>
+          </div>
+        </div>
+        <div id="notes-grid" style="display:grid;grid-template-columns:1fr;gap:16px;"></div>
+      </div>
+    `;
+
+    function updateNotesGrid() {
+      const el = document.getElementById('notes-grid');
+      if (el) el.style.gridTemplateColumns = window.innerWidth >= 768 ? 'repeat(2,1fr)' : '1fr';
+      if (el && window.innerWidth >= 1200) el.style.gridTemplateColumns = 'repeat(3,1fr)';
+    }
+    window.addEventListener('resize', updateNotesGrid);
+    updateNotesGrid();
+
+    let allNotes = [];
+    let currentFilter = 'all';
+
+    async function loadNotes() {
+      try {
+        allNotes = await CF.api('GET', '/api/notes');
+        document.getElementById('notes-count').textContent = `${allNotes.length} nota${allNotes.length !== 1 ? 's' : ''}`;
+        renderNotes(allNotes);
+      } catch (err) {
+        CF.toast('Erro ao carregar notas', 'error');
+      }
+    }
+
+    function filterNotes(priority) {
+      currentFilter = priority;
+      document.querySelectorAll('[id^="filter-"]').forEach(b => b.style.fontWeight = '400');
+      document.getElementById(`filter-${priority}`).style.fontWeight = '700';
+      const filtered = priority === 'all' ? allNotes : allNotes.filter(n => n.priority === priority);
+      renderNotes(filtered);
+    }
+
+    function renderNotes(notes) {
+      if (notes.length === 0) {
+        document.getElementById('notes-grid').innerHTML = `
+          <div class="empty-state" style="grid-column:1/-1;">
+            <div class="icon">📋</div>
+            <h3>Nenhuma nota encontrada</h3>
+            <p>Crie sua primeira nota para organizar insights da equipe.</p>
+          </div>
+        `;
+        return;
+      }
+
+      document.getElementById('notes-grid').innerHTML = notes.map(n => {
+        const pc = priorityConfig[n.priority] || priorityConfig.normal;
+        return `
+          <div class="card" style="position:relative;border-left:4px solid ${pc.color};">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:12px;">
+              <span style="font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;background:${pc.bg};color:${pc.color};">${pc.label}</span>
+              <button onclick="deleteNote(${n.id})" style="background:none;border:none;cursor:pointer;color:var(--text-muted);padding:2px;" title="Excluir">
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+            <h3 style="font-size:15px;font-weight:700;margin-bottom:8px;">${n.title}</h3>
+            ${n.content ? `<p style="font-size:13px;color:var(--text-secondary);line-height:1.6;">${n.content}</p>` : ''}
+            <div style="margin-top:12px;font-size:11px;color:var(--text-muted);">📅 ${CF.fmt.relative(n.created_at)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function deleteNote(id) {
+      if (!confirm('Excluir esta nota?')) return;
+      try {
+        await CF.api('DELETE', `/api/notes/${id}`);
+        CF.toast('Nota excluída', 'success');
+        loadNotes();
+      } catch { CF.toast('Erro ao excluir nota', 'error'); }
+    }
+
+    async function loadNotifications() {
+      try {
+        const notifs = await CF.api('GET', '/api/notifications');
+        const notifList = document.getElementById('notifications-list');
+        if (!notifs || notifs.length === 0) {
+          notifList.innerHTML = `<div class="empty-state" style="padding:24px 0;"><div class="icon" style="font-size:36px;">🔔</div><h3 style="font-size:14px;">Nenhuma notificação</h3></div>`;
+          return;
+        }
+
+        const typeConfig = {
+          success: { icon: '✅', color: '#10b981' },
+          warning: { icon: '⚠️', color: '#f59e0b' },
+          error: { icon: '❌', color: '#ef4444' },
+          info: { icon: 'ℹ️', color: '#6366f1' }
+        };
+
+        notifList.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;">
+          ${notifs.map(n => {
+            const tc = typeConfig[n.type] || typeConfig.info;
+            return `
+              <div style="display:flex;align-items:flex-start;gap:12px;padding:14px;background:${n.read ? 'transparent' : 'rgba(99,102,241,0.05)'};border-radius:12px;border:1px solid ${n.read ? 'var(--border)' : 'rgba(99,102,241,0.2)'};">
+                <span style="font-size:20px;flex-shrink:0;">${tc.icon}</span>
+                <div style="flex:1;">
+                  <div style="font-weight:600;font-size:14px;${!n.read ? 'color:var(--primary);' : ''}">${n.title}</div>
+                  <div style="font-size:13px;color:var(--text-secondary);margin-top:2px;">${n.message || ''}</div>
+                  <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">${CF.fmt.relative(n.created_at)}</div>
+                </div>
+                ${!n.read ? `<button class="btn btn-secondary btn-sm" onclick="markRead(${n.id},this)">Lida</button>` : '<span style="font-size:11px;color:var(--text-muted);">Lida</span>'}
+              </div>
+            `;
+          }).join('')}
+        </div>`;
+      } catch { }
+    }
+
+    async function markRead(id, btn) {
+      try {
+        await CF.api('PUT', `/api/notifications/${id}/read`);
+        btn.closest('div[style]').style.background = 'transparent';
+        btn.remove();
+      } catch { }
+    }
+
+    async function markAllRead() {
+      const notifs = await CF.api('GET', '/api/notifications');
+      await Promise.all(notifs.filter(n => !n.read).map(n => CF.api('PUT', `/api/notifications/${n.id}/read`)));
+      loadNotifications();
+      CF.toast('Todas marcadas como lidas', 'success');
+    }
+
+    document.getElementById('add-note-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await CF.api('POST', '/api/notes', Object.fromEntries(fd.entries()));
+        CF.modal.close('add-note-modal');
+        e.target.reset();
+        CF.toast('Nota criada!', 'success');
+        loadNotes();
+      } catch { CF.toast('Erro ao criar nota', 'error'); }
+    });
+
+    loadNotes();
+    loadNotifications();
+  </script>
+</body>
+</html>

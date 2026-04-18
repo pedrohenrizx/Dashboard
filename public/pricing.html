@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Planos e Preços – CustomerFlow Analytics</title>
+  <meta name="description" content="Conheça os planos do CustomerFlow Analytics. Plano gratuito e Pro com recursos avançados.">
+  <link rel="stylesheet" href="/css/styles.css">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: var(--bg); }
+
+    .pricing-hero {
+      padding: 60px 20px 40px;
+      text-align: center;
+      background: linear-gradient(135deg, rgba(99,102,241,0.08), rgba(14,165,233,0.05));
+      border-bottom: 1px solid var(--border);
+    }
+
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+
+    @media (min-width: 768px) {
+      .pricing-grid { grid-template-columns: 1fr 1fr 1fr; }
+    }
+
+    .check-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      font-size: 14px; color: var(--text-secondary);
+      margin-bottom: 12px;
+    }
+
+    .check-icon { color: var(--success); flex-shrink: 0; font-size: 16px; }
+    .x-icon { color: var(--text-muted); flex-shrink: 0; font-size: 16px; }
+
+    /* Payment form */
+    .payment-form { display: none; }
+    .payment-form.show { display: block; }
+
+    .payment-method-btn {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 16px; border-radius: 12px;
+      border: 2px solid var(--border); background: var(--bg-card);
+      cursor: pointer; width: 100%; transition: all 0.2s;
+      margin-bottom: 10px; font-size: 14px; font-family: 'Inter', sans-serif;
+      color: var(--text-primary);
+    }
+    .payment-method-btn:hover { border-color: var(--primary); }
+    .payment-method-btn.selected { border-color: var(--primary); background: rgba(99,102,241,0.05); }
+  </style>
+</head>
+<body>
+  <!-- Topbar -->
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--border);background:var(--bg-card);">
+    <a href="/dashboard" style="display:flex;align-items:center;gap:10px;text-decoration:none;">
+      <div style="width:32px;height:32px;background:linear-gradient(135deg,#6366f1,#0ea5e9);border-radius:8px;display:flex;align-items:center;justify-content:center;color:white;font-weight:700;font-size:14px;">CF</div>
+      <span style="font-size:15px;font-weight:700;background:linear-gradient(135deg,#6366f1,#0ea5e9);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">CustomerFlow</span>
+    </a>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-secondary btn-sm" id="theme-btn" onclick="toggleTheme()">🌙</button>
+      <a href="/dashboard" class="btn btn-primary btn-sm">← Voltar ao Painel</a>
+    </div>
+  </div>
+
+  <!-- Hero -->
+  <div class="pricing-hero">
+    <div style="display:inline-flex;align-items:center;gap:6px;padding:6px 16px;border-radius:20px;background:rgba(99,102,241,0.1);border:1px solid rgba(99,102,241,0.2);color:#6366f1;font-size:12px;font-weight:600;margin-bottom:16px;">
+      💎 Planos Transparentes e sem surpresas
+    </div>
+    <h1 style="font-size:36px;font-weight:900;margin-bottom:16px;line-height:1.2;">
+      Escolha o plano <span style="background:linear-gradient(135deg,#6366f1,#0ea5e9);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">perfeito</span> para seu negócio
+    </h1>
+    <p style="font-size:16px;color:var(--text-secondary);max-width:500px;margin:0 auto;">
+      Comece gratuitamente e faça upgrade quando precisar de mais poder.
+    </p>
+  </div>
+
+  <!-- Pricing Cards -->
+  <div class="pricing-grid">
+    <!-- Free -->
+    <div class="pricing-card">
+      <div style="margin-bottom:24px;">
+        <div style="font-size:14px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">🆓 GRATUITO</div>
+        <div style="font-size:42px;font-weight:900;">R$0<span style="font-size:16px;font-weight:400;color:var(--text-muted);">/mês</span></div>
+        <p style="font-size:13px;color:var(--text-muted);margin-top:8px;">Para sempre gratuito. Sem cartão de crédito.</p>
+      </div>
+      <div style="margin-bottom:24px;">
+        ${['Até 50 clientes', 'Painel de controle básico', 'Relatórios mensais', 'Suporte por e-mail', 'NPS básico (10 respostas/mês)'].map(f => `<div class="check-item"><span class="check-icon">✓</span>${f}</div>`).join('')}
+        ${['Analytics avançado', 'Previsões de churn', 'Exportação CSV ilimitada', 'Equipe ilimitada', 'Integrações API'].map(f => `<div class="check-item"><span class="x-icon">✗</span><span style="opacity:0.5;">${f}</span></div>`).join('')}
+      </div>
+      <a href="/dashboard" class="btn btn-secondary w-full" style="display:flex;">Plano Atual</a>
+    </div>
+
+    <!-- Pro -->
+    <div class="pricing-card popular">
+      <div class="popular-badge">✨ Mais Popular</div>
+      <div style="margin-bottom:24px;">
+        <div style="font-size:14px;font-weight:600;color:var(--primary);margin-bottom:8px;">⭐ PRO</div>
+        <div style="font-size:42px;font-weight:900;">R$97<span style="font-size:16px;font-weight:400;color:var(--text-muted);">/mês</span></div>
+        <p style="font-size:13px;color:var(--text-muted);margin-top:8px;">Tudo que você precisa para crescer.</p>
+      </div>
+      <div style="margin-bottom:24px;">
+        ${['Clientes ilimitados', 'Analytics completo', 'Previsões de churn com IA', 'Exportação CSV/PDF ilimitada', 'NPS ilimitado', 'Equipe ilimitada', 'Notificações automáticas', 'Suporte prioritário', 'Gamificação completa', 'API Access'].map(f => `<div class="check-item"><span class="check-icon">✓</span>${f}</div>`).join('')}
+      </div>
+      <button class="btn btn-primary btn-lg w-full" style="display:flex;" onclick="openPayment('pro', 97)">Assinar Agora →</button>
+    </div>
+
+    <!-- Business -->
+    <div class="pricing-card">
+      <div style="margin-bottom:24px;">
+        <div style="font-size:14px;font-weight:600;color:#a855f7;margin-bottom:8px;">🏢 BUSINESS</div>
+        <div style="font-size:42px;font-weight:900;">R$297<span style="font-size:16px;font-weight:400;color:var(--text-muted);">/mês</span></div>
+        <p style="font-size:13px;color:var(--text-muted);margin-top:8px;">Para times e empresas em crescimento acelerado.</p>
+      </div>
+      <div style="margin-bottom:24px;">
+        ${['Tudo do Pro', 'Usuários ilimitados', 'White label', 'SLA garantido (99.9%)', 'Onboarding dedicado', 'Gerente de sucesso', 'Relatórios customizados', 'Integração via API avançada', 'SSO e controle de acesso', 'Suporte 24/7'].map(f => `<div class="check-item"><span class="check-icon">✓</span>${f}</div>`).join('')}
+      </div>
+      <button class="btn btn-secondary btn-lg w-full" style="display:flex;" onclick="openPayment('business', 297)">Assinar Business →</button>
+    </div>
+  </div>
+
+  <!-- Payment Modal -->
+  <div class="modal-overlay" id="payment-modal">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-header">
+        <h2 class="modal-title" id="payment-modal-title">Finalizar Assinatura</h2>
+        <button class="modal-close" onclick="CF.modal.close('payment-modal')">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div id="payment-plan-summary" style="padding:16px;background:rgba(99,102,241,0.08);border-radius:12px;border:1px solid rgba(99,102,241,0.2);margin-bottom:20px;"></div>
+
+      <!-- MELHORIA 23 – Step Indicator -->
+      <div id="payment-steps" style="display:flex;align-items:center;margin-bottom:20px;">
+        <div style="display:flex;flex-direction:column;align-items:center;" id="step1">
+          <div id="step1-circle" style="width:30px;height:30px;border-radius:50%;background:var(--primary);color:white;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;box-shadow:0 0 0 4px rgba(99,102,241,0.2);">1</div>
+          <div style="font-size:10px;color:var(--primary);font-weight:600;margin-top:4px;">Método</div>
+        </div>
+        <div style="flex:1;height:2px;background:var(--border);" id="line1"></div>
+        <div style="display:flex;flex-direction:column;align-items:center;" id="step2">
+          <div id="step2-circle" style="width:30px;height:30px;border-radius:50%;background:var(--border);color:var(--text-muted);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;">2</div>
+          <div style="font-size:10px;color:var(--text-muted);font-weight:500;margin-top:4px;">Dados</div>
+        </div>
+        <div style="flex:1;height:2px;background:var(--border);" id="line2"></div>
+        <div style="display:flex;flex-direction:column;align-items:center;" id="step3">
+          <div id="step3-circle" style="width:30px;height:30px;border-radius:50%;background:var(--border);color:var(--text-muted);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;">3</div>
+          <div style="font-size:10px;color:var(--text-muted);font-weight:500;margin-top:4px;">Confirmação</div>
+        </div>
+      </div>
+
+      <div id="payment-step-1">
+        <p style="font-size:14px;font-weight:500;margin-bottom:12px;">Selecione o método de pagamento:</p>
+        <button class="payment-method-btn" onclick="selectPaymentMethod('card')" id="pm-card">
+          💳 Cartão de Crédito / Débito
+        </button>
+        <button class="payment-method-btn" onclick="selectPaymentMethod('pix')" id="pm-pix">
+          ⚡ PIX (instantâneo)
+        </button>
+        <button class="payment-method-btn" onclick="selectPaymentMethod('boleto')" id="pm-boleto">
+          🧾 Boleto Bancário
+        </button>
+      </div>
+
+      <!-- Card Form -->
+      <div id="card-form" class="payment-form">
+        <div class="form-group">
+          <label class="form-label">Número do Cartão</label>
+          <input class="form-input" id="card-number" placeholder="0000 0000 0000 0000" maxlength="19" oninput="formatCard(this)">
+        </div>
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;">
+          <div class="form-group">
+            <label class="form-label">Nome no Cartão</label>
+            <input class="form-input" id="card-name" placeholder="NOME SOBRENOME">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Validade</label>
+            <input class="form-input" id="card-expiry" placeholder="MM/AA" maxlength="5" oninput="formatExpiry(this)">
+          </div>
+          <div class="form-group">
+            <label class="form-label">CVV</label>
+            <input class="form-input" id="card-cvv" placeholder="123" maxlength="3">
+          </div>
+        </div>
+        <button class="btn btn-primary w-full btn-lg" style="display:flex;" onclick="processPayment()">
+          🔒 Pagar com Segurança
+        </button>
+      </div>
+
+      <!-- PIX Form -->
+      <div id="pix-form" class="payment-form">
+        <div style="text-align:center;padding:24px;">
+          <div style="font-size:64px;margin-bottom:16px;">⚡</div>
+          <div style="font-size:16px;font-weight:700;margin-bottom:8px;">Pagamento via PIX</div>
+          <div style="font-size:13px;color:var(--text-secondary);margin-bottom:20px;">Escaneie o QR Code ou copie a chave PIX</div>
+          <div style="background:var(--bg);border:2px dashed var(--border);border-radius:12px;padding:16px;margin-bottom:16px;font-family:monospace;font-size:12px;word-break:break-all;color:var(--text-secondary);">
+            00020126580014BR.GOV.BCB.PIX0136123e4567-e89b-12d3-a456-customerflow5204000053039865802BR5920CustomerFlow LTDA6009SAO PAULO62070503***6304ABCD
+          </div>
+          <button class="btn btn-secondary w-full" style="display:flex;margin-bottom:12px;" onclick="copyPix()">📋 Copiar Chave PIX</button>
+          <button class="btn btn-primary w-full btn-lg" style="display:flex;" onclick="processPayment()">✅ Confirmar Pagamento PIX</button>
+        </div>
+      </div>
+
+      <!-- Boleto Form -->
+      <div id="boleto-form" class="payment-form">
+        <div style="text-align:center;padding:24px;">
+          <div style="font-size:64px;margin-bottom:16px;">🧾</div>
+          <div style="font-size:16px;font-weight:700;margin-bottom:8px;">Pagamento por Boleto</div>
+          <div style="font-size:13px;color:var(--text-secondary);margin-bottom:20px;">Vencimento em 3 dias úteis. Compensação em até 2 dias.</div>
+          <button class="btn btn-primary w-full btn-lg" style="display:flex;" onclick="processPayment()">📄 Gerar Boleto</button>
+        </div>
+      </div>
+
+      <div id="payment-loading" style="display:none;text-align:center;padding:40px;">
+        <div style="width:48px;height:48px;border:4px solid rgba(99,102,241,0.3);border-top-color:#6366f1;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 16px;"></div>
+        <div style="font-weight:600;">Processando pagamento...</div>
+        <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">Por favor, aguarde</div>
+      </div>
+
+      <div id="payment-success" style="display:none;text-align:center;padding:32px;">
+        <div style="font-size:80px;margin-bottom:16px;">🎉</div>
+        <h3 style="font-size:22px;font-weight:800;color:var(--success);margin-bottom:8px;">Pagamento Confirmado!</h3>
+        <p style="color:var(--text-secondary);margin-bottom:20px;">Seu plano foi atualizado com sucesso para <strong id="success-plan"></strong>!</p>
+        <div id="transaction-id" style="font-size:12px;color:var(--text-muted);margin-bottom:24px;"></div>
+        <a href="/dashboard" class="btn btn-primary btn-lg" style="display:inline-flex;">🚀 Ir para o Painel</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- FAQ -->
+  <div style="max-width:700px;margin:0 auto;padding:40px 20px;">
+    <h2 style="text-align:center;font-size:26px;font-weight:800;margin-bottom:32px;">Perguntas Frequentes</h2>
+    <div style="display:flex;flex-direction:column;gap:12px;" id="faq">
+      ${[
+        ['Posso cancelar a qualquer momento?', 'Sim! Você pode cancelar seu plano quando quiser, sem multas ou taxas. Seu acesso continua até o fim do período pago.'],
+        ['O plano gratuito tem limite de uso?', 'O plano gratuito inclui até 50 clientes e recursos básicos. Para recursos avançados e clientes ilimitados, faça upgrade para o Pro.'],
+        ['Como funciona o upgrade após o pagamento?', 'Após a confirmação do pagamento, sua conta é automaticamente atualizada para o plano Pro com acesso imediato a todos os recursos.'],
+        ['Os dados estão seguros?', 'Sim! Utilizamos criptografia de ponta e seguimos as melhores práticas de segurança e conformidade com a LGPD.'],
+      ].map(([q, a]) => `
+        <div style="padding:20px;background:var(--bg-card);border:1px solid var(--border);border-radius:14px;">
+          <div style="font-weight:600;margin-bottom:8px;">${q}</div>
+          <div style="font-size:13px;color:var(--text-secondary);line-height:1.6;">${a}</div>
+        </div>
+      `).join('')}
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <style>
+    .w-full { width: 100%; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  </style>
+
+  <script src="/js/app.js"></script>
+  <script>
+    CF.theme.init();
+
+    function toggleTheme() {
+      const t = CF.theme.toggle();
+      document.getElementById('theme-btn').textContent = t === 'dark' ? '☀️' : '🌙';
+    }
+    document.getElementById('theme-btn').textContent = CF.theme.get() === 'dark' ? '☀️' : '🌙';
+
+    let selectedPlan = '', selectedAmount = 0, selectedPaymentMethod = '';
+
+    function openPayment(plan, amount) {
+      selectedPlan = plan;
+      selectedAmount = amount;
+      selectedPaymentMethod = '';
+      const planNames = { pro: '⭐ Plano Pro', business: '🏢 Plano Business' };
+      document.getElementById('payment-modal-title').textContent = `Assinar ${planNames[plan]}`;
+      document.getElementById('payment-plan-summary').innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <div>
+            <div style="font-weight:700;">${planNames[plan]}</div>
+            <div style="font-size:12px;color:var(--text-muted);">Assinatura mensal</div>
+          </div>
+          <div style="font-size:24px;font-weight:900;color:var(--primary);">R$${amount}/mês</div>
+        </div>
+      `;
+      ['card-form', 'pix-form', 'boleto-form', 'payment-loading', 'payment-success'].forEach(id => {
+        document.getElementById(id).style.display = 'none';
+        if (document.getElementById(id).classList) document.getElementById(id).classList.remove('show');
+      });
+      document.getElementById('payment-step-1').style.display = 'block';
+      document.querySelectorAll('.payment-method-btn').forEach(b => b.classList.remove('selected'));
+      CF.modal.open('payment-modal');
+    }
+
+    function setStep(n) {
+      [1,2,3].forEach(i => {
+        const c = document.getElementById(`step${i}-circle`);
+        const lbl = c.nextElementSibling;
+        if (i < n) { c.style.background='var(--success)'; c.style.color='white'; c.textContent='✓'; lbl.style.color='var(--success)'; }
+        else if (i === n) { c.style.background='var(--primary)'; c.style.color='white'; c.style.boxShadow='0 0 0 4px rgba(99,102,241,0.2)'; lbl.style.color='var(--primary)'; lbl.style.fontWeight='600'; }
+        else { c.style.background='var(--border)'; c.style.color='var(--text-muted)'; c.style.boxShadow='none'; lbl.style.color='var(--text-muted)'; }
+      });
+      ['line1','line2'].forEach((id,i) => { const el=document.getElementById(id); if(el) el.style.background = i+2<=n ? 'var(--success)' : 'var(--border)'; });
+    }
+
+    function selectPaymentMethod(method) {
+      selectedPaymentMethod = method;
+      document.querySelectorAll('.payment-method-btn').forEach(b => b.classList.remove('selected'));
+      document.getElementById(`pm-${method}`).classList.add('selected');
+      document.getElementById('payment-step-1').style.display = 'none';
+      ['card-form', 'pix-form', 'boleto-form'].forEach(id => { document.getElementById(id).style.display = 'none'; });
+      document.getElementById(`${method}-form`).style.display = 'block';
+      setStep(2);
+    }
+
+    function formatCard(input) {
+      let v = input.value.replace(/\D/g, '').replace(/(.{4})/g, '$1 ').trim();
+      input.value = v;
+    }
+
+    function formatExpiry(input) {
+      let v = input.value.replace(/\D/g, '');
+      if (v.length >= 2) v = v.slice(0, 2) + '/' + v.slice(2);
+      input.value = v;
+    }
+
+    function copyPix() {
+      navigator.clipboard.writeText('00020126580014BR.GOV.BCB.PIX').then(() => {
+        CF.toast('Chave PIX copiada!', 'success');
+      });
+    }
+
+    async function processPayment() {
+      document.getElementById('card-form').style.display = 'none';
+      document.getElementById('pix-form').style.display = 'none';
+      document.getElementById('boleto-form').style.display = 'none';
+      document.getElementById('payment-step-1').style.display = 'none';
+      document.getElementById('payment-loading').style.display = 'block';
+
+      // Simulate processing delay
+      await new Promise(r => setTimeout(r, 2500));
+
+      try {
+        const result = await CF.api('POST', '/api/payments/upgrade', {
+          plan: selectedPlan, payment_method: selectedPaymentMethod, amount: selectedAmount
+        });
+
+        document.getElementById('payment-loading').style.display = 'none';
+        document.getElementById('payment-success').style.display = 'block';
+        setStep(3);
+        document.getElementById('success-plan').textContent = selectedPlan === 'pro' ? '⭐ Pro' : '🏢 Business';
+        document.getElementById('transaction-id').textContent = `ID da transação: ${result.transactionId}`;
+      } catch (err) {
+        document.getElementById('payment-loading').style.display = 'none';
+        document.getElementById('payment-step-1').style.display = 'block';
+        CF.toast('Erro no pagamento. Tente novamente.', 'error');
+      }
+    }
+  </script>
+</body>
+</html>
